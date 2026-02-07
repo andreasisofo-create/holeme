@@ -56,7 +56,7 @@ export function Experience() {
                     */}
                     <Suspense fallback={null}>
                         <Avatar3D />
-                        {/* <VerticalLightBeam position={[0, -1, 0]} color="#00ffff" /> */}
+                        <VerticalLightBeam position={[0, -0.85, 0]} color="#00ffff" />
                     </Suspense>
 
                 </ImageTracker>
