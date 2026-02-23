@@ -1,72 +1,138 @@
-import React, { useEffect, Suspense } from 'react';
-import { ZapparCamera, ImageTracker, ZapparCanvas, Loader } from "@zappar/zappar-react-three-fiber";
+import React, { useRef, useMemo, useCallback, useEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import {
+  ZapparCamera,
+  ImageTracker,
+  ZapparCanvas
+} from '@zappar/zappar-react-three-fiber';
 import { useAppStore } from '../stores/appStore';
 import { useVapi } from '../hooks/useVapi';
-import { Avatar3D } from './Avatar3D';
-import { VerticalLightBeam } from './VerticalLightBeam';
+import { AVATAR_CONFIG, BEAM_CONFIG } from '../config/constants';
+import { TalkingHeadAvatar } from './TalkingHeadAvatar';
+
+function HoloBeam({ visible }) {
+  const beamRef = useRef();
+  const ringRef = useRef();
+  const innerRingRef = useRef();
+
+  useFrame(({ clock }) => {
+    if (!visible) return;
+    const t = clock.getElapsedTime();
+    if (beamRef.current) {
+      beamRef.current.rotation.y = t * 0.5;
+      beamRef.current.material.opacity = BEAM_CONFIG.OPACITY + Math.sin(t * 2) * 0.03;
+    }
+    if (ringRef.current) {
+      ringRef.current.material.opacity = BEAM_CONFIG.RING_OPACITY + Math.sin(t * 3) * 0.1;
+    }
+    if (innerRingRef.current) {
+      innerRingRef.current.rotation.z = t * 1.5;
+    }
+  });
+
+  if (!visible) return null;
+
+  return (
+    <group>
+      <mesh ref={ringRef} position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[BEAM_CONFIG.RING_INNER, BEAM_CONFIG.RING_OUTER, 64]} />
+        <meshBasicMaterial color={BEAM_CONFIG.COLOR} transparent opacity={BEAM_CONFIG.RING_OPACITY} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh ref={innerRingRef} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[BEAM_CONFIG.RING_INNER - 0.05, BEAM_CONFIG.RING_INNER, 6]} />
+        <meshBasicMaterial color={BEAM_CONFIG.COLOR} transparent opacity={0.6} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh ref={beamRef} position={[0, BEAM_CONFIG.HEIGHT / 2, 0]}>
+        <cylinderGeometry args={[BEAM_CONFIG.TOP_RADIUS, BEAM_CONFIG.BOTTOM_RADIUS, BEAM_CONFIG.HEIGHT, 32, 1, true]} />
+        <meshBasicMaterial color={BEAM_CONFIG.COLOR} transparent opacity={BEAM_CONFIG.OPACITY} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+      {[0.2, 0.4, 0.6, 0.8].map((y, i) => (
+        <FloatingParticle key={i} baseY={y} index={i} />
+      ))}
+    </group>
+  );
+}
+
+function FloatingParticle({ baseY, index }) {
+  const ref = useRef();
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime() + index * 1.5;
+    ref.current.position.y = baseY + Math.sin(t * 2) * 0.05;
+    ref.current.position.x = Math.sin(t * 1.3 + index) * 0.08;
+    ref.current.position.z = Math.cos(t * 1.1 + index) * 0.08;
+    ref.current.material.opacity = 0.4 + Math.sin(t * 3) * 0.3;
+  });
+  return (
+    <mesh ref={ref} position={[0, baseY, 0]}>
+      <sphereGeometry args={[0.015, 8, 8]} />
+      <meshBasicMaterial color={BEAM_CONFIG.COLOR} transparent opacity={0.5} />
+    </mesh>
+  );
+}
+
+function ARScene() {
+  const { isTracking, onImageFound, onImageLost, avatarVisible } = useAppStore();
+  const { isInitialized, startConversation, vapi } = useVapi();
+
+  const conversationStartedRef = useRef(false);
+  const isVisibleRef = useRef(false);
+
+  const targetFile = '/assets/business-card.zpt';
+
+  // Auto-start conversation when tracking begins
+  useEffect(() => {
+    if (isTracking && isInitialized && !conversationStartedRef.current) {
+      console.log('[AR] Auto-starting conversation...');
+      conversationStartedRef.current = true;
+      startConversation();
+    }
+  }, [isTracking, isInitialized, startConversation]);
+
+  const handleVisible = useCallback((anchor) => {
+    if (isVisibleRef.current) return;
+    console.log('[AR] Image visible');
+    isVisibleRef.current = true;
+    onImageFound();
+  }, [onImageFound]);
+
+  const handleNotVisible = useCallback((anchor) => {
+    if (!isVisibleRef.current) return;
+    console.log('[AR] Image not visible');
+    isVisibleRef.current = false;
+    onImageLost();
+  }, [onImageLost]);
+
+  return (
+    <>
+      <ZapparCamera />
+      <ImageTracker
+        targetImage={targetFile}
+        onVisible={handleVisible}
+        onNotVisible={handleNotVisible}
+      >
+        <HoloBeam visible={avatarVisible} />
+        <TalkingHeadAvatar visible={avatarVisible} vapiInstance={vapi} />
+      </ImageTracker>
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[2, 4, 3]} intensity={1.0} />
+      <pointLight position={[0, 1.5, 0.5]} color={BEAM_CONFIG.COLOR} intensity={1.5} distance={3} />
+    </>
+  );
+}
 
 export function Experience() {
-    const { onImageFound, onImageLost } = useAppStore();
-    const { start, stop, isSessionActive } = useVapi();
-
-    // Auto-start Vapi quando l'immagine viene trovata (opzionale, o start all'inizio?)
-    // La guida dice: "Vapi parte automaticamente".
-    // Possiamo farlo partire subito al mount per "preriscaldare", 
-    // oppure quando si vede il target.
-    // Facciamolo partire quando si vede il target per risparmiare costi se l'utente non inquadra.
-    // MA attenzione: Vapi ha un tempo di connessione.
-    // Meglio: connect subito, un-mute quando target found? 
-    // Vapi web SDK non ha un mute facile del microfono lato server, ma possiamo gestirlo noi.
-    // Per semplicità V2: Start quando found, Stop quando lost (o keep alive?)
-    // Keep alive è meglio per evitare latenza ri-connessione.
-
-    // Per ora: Start manuale o auto al mount?
-    // Facciamo auto-start al mount della Experience (dopo i permessi).
-    useEffect(() => {
-        if (!isSessionActive) {
-            console.log("🗣️ Auto-starting Vapi session...");
-            start();
-        }
-        // Cleanup? No, lasciamo attivo per ora.
-    }, [start, isSessionActive]);
-
-    return (
-        <div style={{ width: '100%', height: '100%' }}>
-            <ZapparCanvas>
-                <ZapparCamera />
-
-                {/* Loader 3D di Zappar (spinner) */}
-                <Loader />
-
-                <ImageTracker
-                    targetImage="./biglietto_visita.zpt"
-                    onVisible={() => {
-                        console.log("👁️ Target Found");
-                        onImageFound();
-                        // Se Vapi non è attivo, start? (Gestito sopra)
-                    }}
-                    onNotVisible={() => {
-                        console.log("🙈 Target Lost");
-                        onImageLost();
-                    }}
-                >
-                    {/* Gruppo Contenitore AR */}
-                    {/* Ruotato o posizionato secondo necessità. 
-                        Avatar3D ha già position=[0,-1,0] per i piedi.
-                    */}
-                    <Suspense fallback={null}>
-                        <Avatar3D />
-                        <VerticalLightBeam position={[0, -0.85, 0]} color="#00ffff" />
-                    </Suspense>
-
-                </ImageTracker>
-
-                {/* LUCI: Fondamentali per il 3D (altrimenti è nero) */}
-                <directionalLight position={[2.5, 8, 5]} intensity={1.5} castShadow />
-                <ambientLight intensity={0.6} />
-                <pointLight position={[-2, 2, 2]} intensity={1} color="#ffeebb" />
-
-            </ZapparCanvas>
-        </div>
-    );
+  return (
+    <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%' }}>
+      <ZapparCanvas
+        style={{ width: '100%', height: '100%' }}
+        gl={{ alpha: true, antialias: true }}
+      >
+        <ARScene />
+      </ZapparCanvas>
+    </div>
+  );
 }
+
+export default Experience;
