@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build:*)",
+      "Bash(tail:*)",
+      "Bash(cd:*)",
+      "Bash(cd /e/sito/holeme && npx vite build 2>&1)",
+      "Bash(cd /e/sito/holeme && vercel --prod 2>&1)",
+      "WebFetch(domain:holome-mlkc4u5bp-e-quipes-projects.vercel.app)",
+      "Bash(head:*)",
+      "Bash(cd /e/sito/holeme && npx vite build 2>&1 && vercel --prod 2>&1)",
+      "Bash(grep:*)",
+      "WebFetch(domain:holome-h7a95djm6-e-quipes-projects.vercel.app)",
+      "Bash(curl:*)",
+      "Bash(gh repo:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(claude plugin:*)",
+      "Bash(git clone:*)",
+      "Bash(cd /tmp/everything-claude-code && bash install.sh typescript 2>&1)",
+      "Bash(cd \"E:/sito/holeme\" && gh auth status 2>&1)",
+      "Bash(echo gh CLI not found:*)",
+      "Bash(winget install:*)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/GitHub CLI\" && gh auth status 2>&1)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/GitHub CLI\" && gh auth login -p https -w 2>&1)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/GitHub CLI\" && cd \"E:/sito/holeme\" && gh repo create holeme --public --source=. --push --remote=origin 2>&1)",
+      "Bash(cd \"E:/sito/holeme\" && git branch -M main && git push -u origin main 2>&1)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/GitHub CLI\" && gh repo edit andreasisofo-create/holeme --default-branch main 2>&1)",
+      "Bash(cd \"E:/sito/holeme\" && git push origin --delete master 2>&1)",
+      "WebSearch",
+      "Bash(gh api:*)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/GitHub CLI\" && claude plugin marketplace add wshobson/agents 2>&1)",
+      "Bash(echo === $plugin ===:*)",
+      "Bash(wc:*)",
+      "Bash(cd E:/sito/holeme && vercel --prod 2>&1)"
+    ]
+  }
+}

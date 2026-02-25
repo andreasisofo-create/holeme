@@ -73,8 +73,14 @@ export function useVapi() {
         setListening(true);
       });
 
+      // Throttle volume updates to avoid excessive re-renders
+      let lastVolumeUpdate = 0;
       vapi.on('volume-level', (volume) => {
-        setVolumeLevel(volume);
+        const now = Date.now();
+        if (now - lastVolumeUpdate > 100) {
+          lastVolumeUpdate = now;
+          setVolumeLevel(volume);
+        }
       });
 
       vapi.on('error', (error) => {

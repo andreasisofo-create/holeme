@@ -1,30 +1,27 @@
 {
-  "name": "holome",
-  "version": "1.0.0",
+  "name": "holome-v2",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
+    "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "zip": "cd dist && zip -r ../holome-v2.zip . && echo 'ZIP creato: holome-v2.zip'"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.7",
-    "@react-three/fiber": "^9.5.0",
+    "@react-three/drei": "^9.88.0",
+    "@react-three/fiber": "^8.15.0",
     "@vapi-ai/web": "^2.0.0",
     "@zappar/zappar-react-three-fiber": "^4.3.0",
     "@zappar/zappar-threejs": "^4.3.0",
     "archiver": "^7.0.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "three": "^0.160.0",
-    "zustand": "^4.4.0"
+    "three": "^0.158.0",
+    "zustand": "^4.4.7"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.2.0",
-    "vite": "^5.0.0",
-    "vite-plugin-singlefile": "^2.3.0"
-  },
-  "engines": {
-    "node": ">=18.0.0"
+    "@vitejs/plugin-react": "^4.2.1",
+    "vite": "^5.0.10"
   }
 }
