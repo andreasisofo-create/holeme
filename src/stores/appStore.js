@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { APP_STATES } from '../config/constants';
 
+// Debounce timer for onImageLost — Zappar fires visible/notVisible rapidly
+let _lostTimer = null;
+const LOST_DEBOUNCE_MS = 600;
+
 export const useAppStore = create((set, get) => ({
   // App state
   appState: APP_STATES.PERMISSION,
@@ -45,6 +49,12 @@ export const useAppStore = create((set, get) => ({
   }),
 
   onImageFound: () => {
+    // Cancel any pending "lost" transition
+    if (_lostTimer) {
+      clearTimeout(_lostTimer);
+      _lostTimer = null;
+    }
+    if (get().isTracking) return; // already tracking
     console.log('[Store] Image target found');
     set({
       isTracking: true,
@@ -54,12 +64,18 @@ export const useAppStore = create((set, get) => ({
   },
 
   onImageLost: () => {
-    console.log('[Store] Image target lost');
-    set({
-      isTracking: false,
-      avatarVisible: false,
-      appState: APP_STATES.SCANNING
-    });
+    // Debounce: wait before actually marking as lost
+    // Zappar flickers visible/notVisible in the same second
+    if (_lostTimer) clearTimeout(_lostTimer);
+    _lostTimer = setTimeout(() => {
+      _lostTimer = null;
+      console.log('[Store] Image target lost (debounced)');
+      set({
+        isTracking: false,
+        avatarVisible: false,
+        appState: APP_STATES.SCANNING
+      });
+    }, LOST_DEBOUNCE_MS);
   },
 
   reset: () => set({

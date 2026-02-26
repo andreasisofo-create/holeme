@@ -3,10 +3,14 @@ import Vapi from '@vapi-ai/web';
 import { useAppStore } from '../stores/appStore';
 import { VAPI_DEFAULT_CONFIG } from '../config/constants';
 
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 3000;
+
 export function useVapi() {
   const vapiRef = useRef(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const startedRef = useRef(false);
+  const retryCountRef = useRef(0);
 
   const {
     setListening,
@@ -31,6 +35,7 @@ export function useVapi() {
 
       vapi.on('call-start', () => {
         console.log('[Vapi] Call started');
+        retryCountRef.current = 0; // reset retries on success
         setConversationActive(true);
         setListening(true);
       });
@@ -85,7 +90,8 @@ export function useVapi() {
 
       vapi.on('error', (error) => {
         console.error('[Vapi] Error:', error);
-        // Don't show error to user for non-critical issues
+        // On connection error, allow retry
+        startedRef.current = false;
       });
 
       setIsInitialized(true);
@@ -104,7 +110,7 @@ export function useVapi() {
     };
   }, []);
 
-  // Start continuous conversation (called when image target found)
+  // Start conversation with automatic retry on failure
   const startConversation = useCallback(async () => {
     if (!vapiRef.current || startedRef.current) {
       return false;
@@ -112,23 +118,37 @@ export function useVapi() {
 
     const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID;
 
-    try {
-      startedRef.current = true;
+    const attemptStart = async (attempt) => {
+      try {
+        startedRef.current = true;
 
-      if (assistantId && assistantId.trim() !== '') {
-        console.log('[Vapi] Starting with Assistant ID:', assistantId);
-        await vapiRef.current.start(assistantId);
-      } else {
-        console.log('[Vapi] Starting with inline config');
-        await vapiRef.current.start(VAPI_DEFAULT_CONFIG);
+        if (assistantId && assistantId.trim() !== '') {
+          console.log(`[Vapi] Starting with Assistant ID (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
+          await vapiRef.current.start(assistantId);
+        } else {
+          console.log(`[Vapi] Starting with inline config (attempt ${attempt + 1}/${MAX_RETRIES + 1})`);
+          await vapiRef.current.start(VAPI_DEFAULT_CONFIG);
+        }
+
+        retryCountRef.current = 0;
+        return true;
+      } catch (error) {
+        console.error(`[Vapi] Start failed (attempt ${attempt + 1}):`, error.message || error);
+        startedRef.current = false;
+
+        // Retry if we haven't exceeded max retries
+        if (attempt < MAX_RETRIES) {
+          console.log(`[Vapi] Retrying in ${RETRY_DELAY_MS / 1000}s...`);
+          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+          return attemptStart(attempt + 1);
+        }
+
+        console.error('[Vapi] All retry attempts failed');
+        return false;
       }
+    };
 
-      return true;
-    } catch (error) {
-      console.error('[Vapi] Start error:', error);
-      startedRef.current = false;
-      return false;
-    }
+    return attemptStart(0);
   }, []);
 
   // Stop conversation
@@ -142,8 +162,6 @@ export function useVapi() {
 
   // Get remote audio stream (for lip-sync)
   const getRemoteAudioStream = useCallback(() => {
-    // Vapi exposes the remote audio through WebRTC
-    // This can be connected to TalkingHead for real-time lip-sync
     return vapiRef.current?.remoteStream || null;
   }, []);
 

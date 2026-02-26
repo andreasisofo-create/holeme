@@ -32,7 +32,7 @@ export function TalkingHeadAvatar({ visible, vapiInstance }) {
     async function init() {
       try {
         // Dynamic import of TalkingHead from public modules
-        const { TalkingHead } = await import('/modules/talkinghead.mjs');
+        const { TalkingHead } = await import('./modules/talkinghead.mjs');
 
         // Create a dummy DOM node (TalkingHead requires one, but in avatarOnly mode
         // it's not used for rendering)
@@ -58,7 +58,7 @@ export function TalkingHeadAvatar({ visible, vapiInstance }) {
 
         // Load the avatar GLB
         await head.showAvatar({
-          url: '/assets/avatars/demo-avatar.glb',
+          url: './assets/avatars/demo-avatar.glb',
           body: 'M',
           lipsyncLang: 'it',
           avatarMood: 'neutral',

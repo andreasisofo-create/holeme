@@ -11,6 +11,136 @@
 </head>
 <body>
   <div id="root"></div>
+
+  <!-- Raw diagnostic — works even if React crashes -->
+  <div id="raw-diag" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:99999;
+    background:rgba(0,0,0,0.95); color:#fff; font:12px/1.5 monospace; padding:16px; overflow:auto;">
+    <div style="font-size:16px;font-weight:700;margin-bottom:8px;color:#60a5fa;">HoloMe Diagnostica</div>
+    <pre id="raw-diag-log" style="white-space:pre-wrap;word-break:break-all;"></pre>
+    <button onclick="document.getElementById('raw-diag').style.display='none'"
+      style="margin-top:12px;padding:8px 20px;background:#ef4444;color:#fff;border:none;border-radius:6px;font-size:14px;">
+      Chiudi
+    </button>
+  </div>
+  <button id="raw-diag-btn" style="position:fixed;top:8px;right:8px;z-index:99999;
+    padding:6px 12px;background:#ef4444;color:#fff;border:none;border-radius:6px;
+    font:bold 13px monospace;cursor:pointer;opacity:0.9;"
+    onclick="var d=document.getElementById('raw-diag');d.style.display=d.style.display==='none'?'block':'none';">
+    DIAG
+  </button>
+
+  <script>
+    // Capture ALL errors before React loads
+    (function() {
+      var log = [];
+      var el = null;
+      function getEl() {
+        if (!el) el = document.getElementById('raw-diag-log');
+        return el;
+      }
+      function addLine(s) {
+        log.push(s);
+        var e = getEl();
+        if (e) e.textContent = log.join('\n');
+      }
+
+      addLine('[BOOT] Page loaded: ' + location.href);
+      addLine('[BOOT] UA: ' + navigator.userAgent.substring(0, 100));
+      addLine('[BOOT] Time: ' + new Date().toISOString());
+
+      // Check WebGL support
+      try {
+        var c = document.createElement('canvas');
+        var gl = c.getContext('webgl2') || c.getContext('webgl');
+        if (gl) {
+          addLine('[WEBGL] OK: ' + gl.getParameter(gl.RENDERER));
+          addLine('[WEBGL] MAX_TEX: ' + gl.getParameter(gl.MAX_TEXTURE_SIZE));
+        } else {
+          addLine('[WEBGL] FAIL: no context');
+        }
+      } catch(e) {
+        addLine('[WEBGL] ERROR: ' + e.message);
+      }
+
+      // Capture uncaught errors
+      window.addEventListener('error', function(e) {
+        addLine('[ERROR] ' + (e.message || 'unknown') + ' @ ' + (e.filename || '?') + ':' + (e.lineno || '?'));
+        // Show the button red
+        var btn = document.getElementById('raw-diag-btn');
+        if (btn) btn.style.background = '#ef4444';
+      });
+
+      window.addEventListener('unhandledrejection', function(e) {
+        var reason = e.reason;
+        var msg = reason instanceof Error ? reason.message + '\n' + reason.stack : String(reason);
+        addLine('[REJECT] ' + msg);
+      });
+
+      // Monitor React mount
+      var checkInterval = setInterval(function() {
+        var root = document.getElementById('root');
+        if (root && root.childNodes.length > 0) {
+          addLine('[REACT] Mounted (' + root.childNodes.length + ' children)');
+          clearInterval(checkInterval);
+        }
+      }, 500);
+
+      setTimeout(function() {
+        clearInterval(checkInterval);
+        var root = document.getElementById('root');
+        if (!root || root.childNodes.length === 0) {
+          addLine('[REACT] FAIL: not mounted after 10s');
+          // Auto-show diag panel
+          var d = document.getElementById('raw-diag');
+          if (d) d.style.display = 'block';
+        }
+      }, 10000);
+
+      // Check assets
+      fetch('./assets/avatars/demo-avatar.glb', {method:'HEAD'}).then(function(r) {
+        addLine('[GLB] ' + (r.ok ? 'OK' : 'FAIL') + ' HTTP ' + r.status);
+      }).catch(function(e) {
+        addLine('[GLB] FETCH ERROR: ' + e.message);
+      });
+
+      fetch('./assets/business-card.zpt', {method:'HEAD'}).then(function(r) {
+        addLine('[ZPT] ' + (r.ok ? 'OK' : 'FAIL') + ' HTTP ' + r.status);
+      }).catch(function(e) {
+        addLine('[ZPT] FETCH ERROR: ' + e.message);
+      });
+
+      // Intercept console.error
+      var origErr = console.error;
+      console.error = function() {
+        var args = Array.prototype.slice.call(arguments);
+        var msg = args.map(function(a) {
+          if (a instanceof Error) return a.message + '\n' + a.stack;
+          if (typeof a === 'object') { try { return JSON.stringify(a); } catch(e) { return String(a); } }
+          return String(a);
+        }).join(' ');
+        addLine('[CERR] ' + msg.substring(0, 500));
+        origErr.apply(console, arguments);
+      };
+
+      // WebGL context lost listener (on any canvas)
+      var observer = new MutationObserver(function(mutations) {
+        var canvases = document.querySelectorAll('canvas');
+        canvases.forEach(function(cv) {
+          if (!cv._diagListening) {
+            cv._diagListening = true;
+            cv.addEventListener('webglcontextlost', function() {
+              addLine('[WEBGL] CONTEXT LOST on canvas#' + (cv.id || 'unknown'));
+              var d = document.getElementById('raw-diag');
+              if (d) d.style.display = 'block';
+            });
+            addLine('[CANVAS] Found canvas#' + (cv.id || 'anon') + ' ' + cv.width + 'x' + cv.height);
+          }
+        });
+      });
+      observer.observe(document.body, {childList: true, subtree: true});
+    })();
+  </script>
+
   <script type="module" src="./src/main.jsx"></script>
 </body>
 </html>

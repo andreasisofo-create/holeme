@@ -7,6 +7,8 @@ import { HOLOGRAM_CONFIG } from '../config/constants';
 // ========== GLSL Shaders ==========
 
 const vertexShader = /* glsl */ `
+precision highp float;
+
 varying vec2 vUv;
 varying vec3 vNormal;
 varying vec3 vWorldPosition;
@@ -25,6 +27,8 @@ void main() {
 `;
 
 const fragmentShader = /* glsl */ `
+precision highp float;
+
 uniform float uTime;
 uniform vec3 uTintColor;
 uniform float uScanlineFrequency;
@@ -128,7 +132,7 @@ export function createHologramMaterial(opts = {}) {
     transparent: true,
     side: THREE.DoubleSide,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
 }
 

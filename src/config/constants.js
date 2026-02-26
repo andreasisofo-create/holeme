@@ -1,28 +1,24 @@
 // Avatar dimensions in AR space (relative to image target)
 // Y=1 = top of image, Y=-1 = bottom of image
 export const AVATAR_CONFIG = {
-  // Avatar plane size
-  WIDTH: 0.8,
+  WIDTH: 2.0,
   HEIGHT: 1.0,
-  // Position above the business card
-  Y_OFFSET: 1.2,
-  // Floating animation
-  FLOAT_AMPLITUDE: 0.03,
+  // Distance above the card (in ImageTracker Z units)
+  Y_OFFSET: 0.8,
+  FLOAT_AMPLITUDE: 0.025,
   FLOAT_SPEED: 1.5
 };
 
-// Holographic beam effect
+// Light beam — narrow at card, wide at avatar (like a spotlight)
 export const BEAM_CONFIG = {
-  // Beam from card to avatar
-  BOTTOM_RADIUS: 0.3,
-  TOP_RADIUS: 0.15,
+  BOTTOM_RADIUS: 0.08,
+  TOP_RADIUS: 0.5,
   HEIGHT: 0.8,
   COLOR: 0x00d4ff,
-  OPACITY: 0.12,
-  // Base ring on card
-  RING_INNER: 0.2,
-  RING_OUTER: 0.35,
-  RING_OPACITY: 0.4
+  OPACITY: 0.15,
+  RING_INNER: 0.08,
+  RING_OUTER: 0.15,
+  RING_OPACITY: 0.5
 };
 
 // Hologram visual effects
